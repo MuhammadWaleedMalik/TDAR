@@ -41,7 +41,7 @@ const Register: React.FC = () => {
         email: formData.email,
         institution: formData.institution,
         role: formData.role
-      });
+      }, formData.password);
 
       if (success) {
         navigate('/');

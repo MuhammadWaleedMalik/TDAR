@@ -4,15 +4,15 @@ import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
 import Layout from './components/layout/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
-import Home from './pages/Home';
-import About from './pages/About';
-import Contact from './pages/Contact';
-import Login from './pages/auth/Login';
-import Register from './pages/auth/Register';
-import Explore from './pages/Explore';
-import Terms from './pages/legal/Terms';
-import Privacy from './pages/legal/Privacy';
-import Cookies from './pages/legal/Cookies';
+import Home from './views/Home';
+import About from './views/About';
+import Contact from './views/Contact';
+import Login from './views/auth/Login';
+import Register from './views/auth/Register';
+import Explore from './views/Explore';
+import Terms from './views/legal/Terms';
+import Privacy from './views/legal/Privacy';
+import Cookies from './views/legal/Cookies';
 
 function App() {
   return (

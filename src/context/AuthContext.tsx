@@ -1,98 +1,62 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { User } from '../types';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import type { User } from '../types';
+
+type Account = {id: string; email: string; name: string; role: 'admin' | 'user'};
+type Registration = Omit<User, 'id' | 'isAuthenticated'>;
 
 interface AuthContextType {
   user: User | null;
   login: (email: string, password: string) => Promise<boolean>;
-  register: (userData: Omit<User, 'id' | 'isAuthenticated'>) => Promise<boolean>;
+  register: (data: Registration, password: string) => Promise<boolean>;
   logout: () => void;
   isLoading: boolean;
 }
-
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const endpoint = '/api/site/';
 
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
-};
-
-interface AuthProviderProps {
-  children: ReactNode;
+function toUser(account: Account | null): User | null {
+  if (!account) return null;
+  const [firstName,...lastName] = account.name.split(' ');
+  return {id:account.id,email:account.email,firstName,lastName:lastName.join(' '),role:account.role,isAuthenticated:true};
 }
 
-export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (!context) throw new Error('useAuth must be used within an AuthProvider');
+  return context;
+}
 
+export function AuthProvider({children}: {children: ReactNode}) {
+  const [user,setUser] = useState<User | null>(null);
+  const [isLoading,setIsLoading] = useState(true);
   useEffect(() => {
-    // Check for stored user session
-    const storedUser = localStorage.getItem('tdar_user');
-    if (storedUser) {
-      setUser(JSON.parse(storedUser));
-    }
-    setIsLoading(false);
+    let active = true;
+    fetch(endpoint + 'session').then(response => response.json())
+      .then(result => { if (active) setUser(toUser(result.user ?? null)); })
+      .catch(() => {})
+      .finally(() => { if (active) setIsLoading(false); });
+    return () => { active = false; };
   }, []);
 
-  const login = async (email: string, password: string): Promise<boolean> => {
+  async function submit(operation: string, data: Record<string, string>) {
     setIsLoading(true);
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      // Mock successful login
-      const mockUser: User = {
-        id: '1',
-        email,
-        firstName: 'John',
-        lastName: 'Doe',
-        institution: 'University of Archaeology',
-        isAuthenticated: true,
-        role: 'user'
-      };
-      
-      setUser(mockUser);
-      localStorage.setItem('tdar_user', JSON.stringify(mockUser));
-      setIsLoading(false);
+      const result = await fetch(endpoint + operation, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
+      if (!result.ok) return false;
+      const body = await result.json();
+      setUser(toUser(body.user ?? null));
       return true;
-    } catch (error) {
-      setIsLoading(false);
+    } catch {
       return false;
-    }
-  };
-
-  const register = async (userData: Omit<User, 'id' | 'isAuthenticated'>): Promise<boolean> => {
-    setIsLoading(true);
-    try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      const newUser: User = {
-        ...userData,
-        id: Date.now().toString(),
-        isAuthenticated: true
-      };
-      
-      setUser(newUser);
-      localStorage.setItem('tdar_user', JSON.stringify(newUser));
+    } finally {
       setIsLoading(false);
-      return true;
-    } catch (error) {
-      setIsLoading(false);
-      return false;
     }
-  };
+  }
 
-  const logout = () => {
-    setUser(null);
-    localStorage.removeItem('tdar_user');
-  };
-
-  return (
-    <AuthContext.Provider value={{ user, login, register, logout, isLoading }}>
-      {children}
-    </AuthContext.Provider>
-  );
-};
+  return <AuthContext.Provider value={{
+    user,isLoading,
+    login: (email,password) => submit('login',{email,password}),
+    register: ({email,firstName,lastName},password) => submit('signup',{email,password,name:firstName + ' ' + lastName}),
+    logout: () => { void submit('logout',{}); },
+  }}>{children}</AuthContext.Provider>;
+}
